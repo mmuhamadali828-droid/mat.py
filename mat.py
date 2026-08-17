@@ -172,7 +172,7 @@ def init_db():
         referred_by INTEGER,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
-[18.08.2026 1:20] MUHAMAD CREATE TABLE IF NOT EXISTS orders (
+CREATE TABLE IF NOT EXISTS orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL,
         product_type TEXT NOT NULL,
@@ -565,7 +565,7 @@ def order(pt, slug):
         (
             user_id,
             product_type,
-[18.08.2026 1:20] Muhamad: product_name,
+product_name,
             price,
             bonus_reward,
             payment_type,
@@ -850,7 +850,7 @@ border-radius:18px;
 overflow:hidden;
 box-shadow:0 8px 30px #0006
 }
-[18.08.2026 1:20] Muhamad: .card img{
+.card img{
 width:100%;
 height:190px;
 object-fit:cover;
@@ -1258,7 +1258,7 @@ class="section">
 <h2>
 👤 АКАУНТҲО
 </h2>
-[18.08.2026 1:20] Muhamad: <div class="grid">
+<div class="grid">
 
 {% for p in accounts %}
 
@@ -1698,7 +1698,7 @@ e.preventDefault();
 
 let fd =
 new FormData(f);
-[18.08.2026 1:20] Muhamad: let r =
+let r =
 await fetch(
 "/chat/send",
 {
