@@ -1,1006 +1,1060 @@
-from flask import Flask, render_template_string
+from flask import Flask, request, redirect, url_for, session, render_template_string, jsonify
+import sqlite3
+import os
+import secrets
+import html
+from werkzeug.security import generate_password_hash, check_password_hash
 from urllib.parse import quote
 
 app = Flask(__name__)
 
+# Барои Render
+app.secret_key = os.environ.get("SECRET_KEY", secrets.token_hex(32))
+
+DB = "carparking.db"
 WHATSAPP = "992104143449"
 
 
 # =========================================================
-# МАЪЛУМОТИ МОШИНҲО
+# 🚗 ФАҚАТ СУРАТҲОИ НАВ
 # =========================================================
 
-cars = [
+CARS = [
     {
-        "name": "BMW M5",
+        "name": "CAMRY 7",
+        "slug": "camry7-1",
         "price": 15,
-        "image": "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=900&q=85"
+        "bonus": 50,
+        "image": "camry7_1.jpg"
     },
     {
-        "name": "BMW M4",
+        "name": "BMW M5",
+        "slug": "bmw-m5",
         "price": 15,
-        "image": "https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?auto=format&fit=crop&w=900&q=85"
+        "bonus": 50,
+        "image": "bmw_m5.jpg"
+    },
+    {
+        "name": "GELIK",
+        "slug": "gelik",
+        "price": 15,
+        "bonus": 50,
+        "image": "gelik.jpg"
     },
     {
         "name": "BMW M2",
+        "slug": "bmw-m2",
         "price": 15,
-        "image": "https://images.unsplash.com/photo-1525609004556-c46c7d6cf023?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "BMW M3",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1504215680853-026ed2a45def?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "BMW X7",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1553440569-bcc63803a83d?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "BMW X6",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1542362567-b07e54358753?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "MERCEDES CLS 63",
-        "price": 20,
-        "image": "https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "MERCEDES MAYBACH",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1563720223185-11003d516935?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "MERCEDES YESHKA",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "MERCEDES AKULA",
-        "price": 15,
-        "image": "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "MERCEDES ZAYCHIK",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "FORD",
-        "price": 15,
-        "image": "https://images.unsplash.com/photo-1553440569-bcc63803a83d?auto=format&fit=crop&w=900&q=85"
+        "bonus": 50,
+        "image": "bmw_m2.jpg"
     },
     {
         "name": "FORMULA 1",
+        "slug": "formula1",
         "price": 10,
-        "image": "https://images.unsplash.com/photo-1533105079780-92b9be482077?auto=format&fit=crop&w=900&q=85"
+        "bonus": 50,
+        "image": "formula1.jpg"
     },
     {
-        "name": "FORMULA 2",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1544829099-b9a0c07fad1a?auto=format&fit=crop&w=900&q=85"
+        "name": "BMW M4",
+        "slug": "bmw-m4",
+        "price": 15,
+        "bonus": 50,
+        "image": "bmw_m4.jpg"
     },
     {
-        "name": "FERRARI",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1592198084033-aade902d1aae?auto=format&fit=crop&w=900&q=85"
+        "name": "FORD",
+        "slug": "ford",
+        "price": 15,
+        "bonus": 50,
+        "image": "ford.jpg"
     },
     {
-        "name": "LOMBARDINI",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=900&q=85"
-    },
-    {
-        "name": "BUGATTI",
-        "price": 10,
-        "image": "https://images.unsplash.com/photo-1544636331-e26879cd4d9b?auto=format&fit=crop&w=900&q=85"
+        "name": "CAMRY 7",
+        "slug": "camry7-2",
+        "price": 15,
+        "bonus": 50,
+        "image": "camry7_2.jpg"
     }
 ]
 
 
 # =========================================================
-# АКАУНТҲО
+# 👤 АКАУНТҲО
 # =========================================================
 
-accounts = [
+ACCOUNTS = [
     {
         "name": "FULL ACCOUNT",
         "price": 180,
-        "cars": "212 мошин",
-        "coins": "500K танга",
-        "money": "50 млн сум",
-        "extra": "Full аккаунт"
+        "bonus": 60,
+        "info": "212 мошин • 500K танга • 50 млн сум"
     },
     {
         "name": "ACCOUNT 150",
         "price": 150,
-        "cars": "190 мошин",
-        "coins": "500K танга",
-        "money": "50 млн сум",
-        "extra": "Дигар чизҳо"
+        "bonus": 60,
+        "info": "190 мошин • 500K танга • 50 млн сум"
     },
     {
         "name": "ACCOUNT 100",
-"price": 100,
-        "cars": "150 мошин",
-        "coins": "500K танга",
-        "money": "50 млн сум",
-        "extra": "Дигар чизҳо"
+        "price": 100,
+        "bonus": 60,
+        "info": "150 мошин • 500K танга • 50 млн сум"
     },
     {
         "name": "ACCOUNT 80",
         "price": 80,
-        "cars": "100 мошин",
-        "coins": "500K танга",
-        "money": "50 млн сум",
-        "extra": "Дигар чизҳо"
+        "bonus": 60,
+        "info": "100 мошин • 500K танга • 50 млн сум"
     },
     {
         "name": "KING ACCOUNT",
         "price": 50,
-        "cars": "80 мошин",
-        "coins": "500K танга",
-        "money": "50 млн сум",
-        "extra": "KING"
+        "bonus": 60,
+        "info": "80 мошин • 500K танга • 50 млн сум"
     }
 ]
 
 
 # =========================================================
-# WHATSAPP LINK
+# 🖼️ СУРАТҲОИ ИҶОЗАТДОДАШУДА
+# СУРАТҲОИ КӮҲНА АЗ static/images НЕСТ КАРДА МЕШАВАНД
 # =========================================================
 
-def whatsapp_link(text):
-    return f"https://wa.me/{WHATSAPP}?text={quote(text)}"
+ALLOWED_IMAGES = {x["image"] for x in CARS}
+
+
+def clean_old_images():
+    folder = os.path.join(
+        os.path.dirname(__file__),
+        "static",
+        "images"
+    )
+
+    if not os.path.isdir(folder):
+        return
+
+    for filename in os.listdir(folder):
+        if filename.lower().endswith(
+            (".jpg", ".jpeg", ".png", ".webp")
+        ):
+            if filename not in ALLOWED_IMAGES:
+                try:
+                    os.remove(
+                        os.path.join(folder, filename)
+                    )
+                except OSError:
+                    pass
 
 
 # =========================================================
-# HTML
+# DATABASE
 # =========================================================
 
-HTML = r"""
-<!DOCTYPE html>
+def db():
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def init_db():
+    c = db()
+
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        bonus INTEGER NOT NULL DEFAULT 0,
+        referral_code TEXT UNIQUE NOT NULL,
+        referred_by INTEGER,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+[18.08.2026 1:20] MUHAMAD CREATE TABLE IF NOT EXISTS orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        product_type TEXT NOT NULL,
+        product_name TEXT NOT NULL,
+        price INTEGER NOT NULL,
+        bonus_reward INTEGER NOT NULL DEFAULT 0,
+        payment_type TEXT NOT NULL DEFAULT 'whatsapp',
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS chat (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        username TEXT NOT NULL,
+        message TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        text TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+    c.commit()
+    c.close()
+
+
+def current_user():
+    if not session.get("user_id"):
+        return None
+
+    c = db()
+
+    u = c.execute(
+        "SELECT * FROM users WHERE id=?",
+        (session["user_id"],)
+    ).fetchone()
+
+    c.close()
+
+    return u
+
+
+def product(pt, slug):
+    if pt == "car":
+        return next(
+            (x for x in CARS if x["slug"] == slug),
+            None
+        )
+
+    if pt == "account":
+        return next(
+            (x for x in ACCOUNTS if x["name"] == slug),
+            None
+        )
+
+    return None
+
+
+# =========================================================
+# 🏠 HOME
+# =========================================================
+
+@app.route("/")
+def home():
+
+    u = current_user()
+
+    c = db()
+
+    news = c.execute(
+        "SELECT * FROM notifications ORDER BY id DESC LIMIT 10"
+    ).fetchall()
+
+    c.close()
+
+    return render_template_string(
+        TEMPLATE,
+        user=u,
+        cars=CARS,
+        accounts=ACCOUNTS,
+        news=news,
+        wa=WHATSAPP,
+        q=request.args.get("q", "")
+    )
+
+
+# =========================================================
+# 👤 REGISTRATION
+# =========================================================
+
+@app.route("/register", methods=["POST"])
+def register():
+
+    username = request.form.get(
+        "username", ""
+    ).strip()
+
+    email = request.form.get(
+        "email", ""
+    ).strip().lower()
+
+    password = request.form.get(
+        "password", ""
+    )
+
+    ref = request.form.get(
+        "ref", ""
+    ).strip()
+
+    if (
+        len(username) < 3
+        or "@" not in email
+        or len(password) < 6
+    ):
+        return redirect(
+            url_for(
+                "home",
+                error="Маълумоти регистрация нодуруст аст."
+            )
+        )
+
+    c = db()
+
+    exists = c.execute(
+        """
+        SELECT 1
+        FROM users
+        WHERE username=? OR email=?
+        """,
+        (username, email)
+    ).fetchone()
+
+    if exists:
+        c.close()
+
+        return redirect(
+            url_for(
+                "home",
+                error="Username ё Email аллакай истифода шудааст."
+            )
+        )
+
+    inviter = None
+
+    if ref:
+        inviter = c.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE referral_code=?
+            """,
+            (ref,)
+        ).fetchone()
+
+    code = secrets.token_hex(4).upper()
+
+    while c.execute(
+        "SELECT 1 FROM users WHERE referral_code=?",
+        (code,)
+    ).fetchone():
+        code = secrets.token_hex(4).upper()
+
+    cur = c.execute(
+        """
+        INSERT INTO users
+        (
+            username,
+            email,
+            password,
+            bonus,
+            referral_code,
+            referred_by
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            username,
+            email,
+            generate_password_hash(password),
+            100,
+            code,
+            inviter["id"] if inviter else None
+        )
+    )
+
+    uid = cur.lastrowid
+ # +50 барои дӯсти даъватшуда
+    if inviter:
+        c.execute(
+            """
+            UPDATE users
+            SET bonus=bonus+50
+            WHERE id=?
+            """,
+            (inviter["id"],)
+        )
+
+    c.commit()
+    c.close()
+
+    session["user_id"] = uid
+
+    return redirect(url_for("home"))
+
+
+# =========================================================
+# 🔐 LOGIN
+# =========================================================
+
+@app.route("/login", methods=["POST"])
+def login():
+
+    email = request.form.get(
+        "email", ""
+    ).strip().lower()
+
+    password = request.form.get(
+        "password", ""
+    )
+
+    c = db()
+
+    u = c.execute(
+        "SELECT * FROM users WHERE email=?",
+        (email,)
+    ).fetchone()
+
+    c.close()
+
+    if not u or not check_password_hash(
+        u["password"],
+        password
+    ):
+        return redirect(
+            url_for(
+                "home",
+                error="Email ё парол нодуруст аст."
+            )
+        )
+
+    session["user_id"] = u["id"]
+
+    return redirect(url_for("home"))
+
+
+# =========================================================
+# 🚪 LOGOUT
+# =========================================================
+
+@app.route("/logout")
+def logout():
+
+    session.clear()
+
+    return redirect(url_for("home"))
+
+
+# =========================================================
+# 🎁 ХАРИД БО БОНУС
+# =========================================================
+
+@app.route("/buy/<pt>/<path:slug>")
+def buy(pt, slug):
+
+    if not session.get("user_id"):
+        return redirect(
+            url_for(
+                "home",
+                error="Аввал ба аккаунт даро."
+            )
+        )
+
+    p = product(pt, slug)
+
+    if not p:
+        return redirect(
+            url_for(
+                "home",
+                error="Маҳсулот ёфт нашуд."
+            )
+        )
+
+    c = db()
+
+    u = c.execute(
+        "SELECT * FROM users WHERE id=?",
+        (session["user_id"],)
+    ).fetchone()
+
+    if u["bonus"] < p["price"]:
+
+        c.close()
+
+        return redirect(
+            url_for(
+                "home",
+                error=(
+                    f"Бонус кофӣ нест. "
+                    f"Барои {p['name']} "
+                    f"{p['price']} бонус лозим."
+                )
+            )
+        )
+
+    c.execute(
+        """
+        UPDATE users
+        SET bonus=bonus-?
+        WHERE id=?
+        """,
+        (
+            p["price"],
+            u["id"]
+        )
+    )
+
+    c.execute(
+        """
+        INSERT INTO orders
+        (
+            user_id,
+            product_type,
+            product_name,
+            price,
+            bonus_reward,
+            payment_type,
+            status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            u["id"],
+            pt,
+            p["name"],
+            p["price"],
+            0,
+            "bonus",
+            "paid"
+        )
+    )
+
+    c.commit()
+    c.close()
+
+    return redirect(
+        url_for(
+            "home",
+            ok=f"{p['name']} бо бонус гирифта шуд."
+        )
+    )
+
+
+# =========================================================
+# 📱 ЗАКАЗ → WHATSAPP
+# =========================================================
+
+@app.route("/order/<pt>/<path:slug>")
+def order(pt, slug):
+
+    if not session.get("user_id"):
+        return redirect(
+            url_for(
+                "home",
+                error="Аввал ба аккаунт даро."
+            )
+        )
+
+    p = product(pt, slug)
+
+    if not p:
+        return redirect(
+            url_for(
+                "home",
+                error="Маҳсулот ёфт нашуд."
+            )
+        )
+
+    u = current_user()
+
+    c = db()
+
+    c.execute(
+        """
+        INSERT INTO orders
+        (
+            user_id,
+            product_type,
+[18.08.2026 1:20] Muhamad: product_name,
+            price,
+            bonus_reward,
+            payment_type,
+            status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            u["id"],
+            pt,
+            p["name"],
+            p["price"],
+            p["bonus"],
+            "whatsapp",
+            "pending"
+        )
+    )
+
+    c.commit()
+    c.close()
+
+    text = (
+        f"Салом! Ман мехоҳам {p['name']} харам. "
+        f"Нарх: {p['price']} сомонӣ. "
+        f"Username: {u['username']}"
+    )
+
+    return redirect(
+        "https://wa.me/"
+        + WHATSAPP
+        + "?text="
+        + quote(text)
+    )
+
+
+# =========================================================
+# 🔎 SEARCH
+# =========================================================
+
+@app.route("/search")
+def search():
+
+    q = request.args.get(
+        "q",
+        ""
+    ).strip().lower()
+
+    return redirect(
+        url_for(
+            "home",
+            q=q
+        )
+    )
+
+
+# =========================================================
+# 💬 CHAT
+# =========================================================
+
+@app.route("/chat/messages")
+def chat_messages():
+
+    c = db()
+
+    rows = c.execute(
+        """
+        SELECT username,message,created_at
+        FROM chat
+        ORDER BY id DESC
+        LIMIT 50
+        """
+    ).fetchall()
+
+    c.close()
+
+    return jsonify(
+        [
+            dict(r)
+            for r in reversed(rows)
+        ]
+    )
+
+
+@app.route("/chat/send", methods=["POST"])
+def chat_send():
+
+    u = current_user()
+
+    if not u:
+        return jsonify(
+            ok=False,
+            error="login"
+        ), 401
+
+    msg = html.escape(
+        request.form.get(
+            "message",
+            ""
+        ).strip()
+    )
+
+    if not msg or len(msg) > 500:
+        return jsonify(
+            ok=False,
+            error="message"
+        )
+
+    c = db()
+
+    c.execute(
+        """
+        INSERT INTO chat
+        (
+            user_id,
+            username,
+            message
+        )
+        VALUES (?, ?, ?)
+        """,
+        (
+            u["id"],
+            u["username"],
+            msg
+        )
+    )
+
+    c.commit()
+    c.close()
+
+    return jsonify(ok=True)
+
+
+# =========================================================
+# 🎨 DESIGN
+# =========================================================
+
+TEMPLATE = r"""
+<!doctype html>
 <html lang="tg">
 
 <head>
 
-<meta charset="UTF-8">
+<meta charset="utf-8">
 
 <meta name="viewport"
-      content="width=device-width, initial-scale=1.0">
+content="width=device-width,initial-scale=1">
 
 <title>carparking.xxm</title>
 
 <style>
 
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+*{
+box-sizing:border-box
 }
 
-html {
-    scroll-behavior: smooth;
+body{
+margin:0;
+background:#050a18;
+color:#fff;
+font-family:Arial,sans-serif
 }
 
-body {
-    font-family: Arial, Helvetica, sans-serif;
-    background: #020b18;
-    color: white;
+a{
+text-decoration:none;
+color:inherit
 }
 
-
-/* =====================================================
-   AGE SCREEN
-===================================================== */
-
-#ageScreen {
-
-    position: fixed;
-
-    top: 0;
-    left: 0;
-
-    width: 100%;
-    height: 100%;
-
-    z-index: 99999;
-
-    display: flex;
-
-    justify-content: center;
-    align-items: center;
-
-    padding: 20px;
-
-    background:
-        linear-gradient(
-            rgba(0, 15, 35, .82),
-            rgba(0, 5, 15, .96)
-        ),
-        url("https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1600&q=90")
-        center / cover;
+header{
+position:sticky;
+top:0;
+z-index:20;
+background:#070b18ee;
+backdrop-filter:blur(10px);
+border-bottom:1px solid #18336f;
+padding:12px 4%
 }
 
-
-.age-box {
-
-    width: 100%;
-    max-width: 430px;
-
-    padding: 35px 25px;
-
-    text-align: center;
-
-    border-radius: 25px;
-
-    background: rgba(3, 24, 48, .97);
-
-    border: 1px solid #168cff;
-
-    box-shadow:
-        0 0 45px rgba(0, 140, 255, .35);
+.nav{
+max-width:1200px;
+margin:auto;
+display:flex;
+gap:8px;
+align-items:center;
+flex-wrap:wrap
 }
 
-
-.age-logo {
-
-    color: #22aaff;
-
-    font-size: 32px;
-
-    font-weight: 900;
-
-    margin-bottom: 15px;
+.logo{
+font-size:25px;
+font-weight:900;
+color:#39a9ff;
+margin-right:auto
 }
 
-
-.age-car {
-
-    font-size: 70px;
-
-    margin-bottom: 10px;
+.btn{
+display:inline-block;
+padding:11px 15px;
+border-radius:11px;
+background:#12265b;
+border:1px solid #3977df;
+color:#fff;
+font-weight:800;
+cursor:pointer
 }
 
-
-.age-box h1 {
-
-    margin-bottom: 10px;
-
-    font-size: 28px;
+.wa{
+background:#1d9b45;
+border-color:#37d56b
 }
 
-
-.age-box p {
-
-    color: #b7d5ee;
-
-    margin-bottom: 20px;
-
-    line-height: 1.5;
+.danger{
+background:#6e1d2d
 }
 
-
-#ageInput {
-
-    width: 100%;
-
-    padding: 15px;
-
-    border-radius: 12px;
-
-    border: 1px solid #168cff;
-
-    outline: none;
-
-    background: #06182c;
-
-    color: white;
-
-    text-align: center;
-
-    font-size: 18px;
-
-    margin-bottom: 12px;
+main{
+max-width:1200px;
+margin:auto;
+padding:18px 4%
 }
 
-
-.enter-btn {
-
-    width: 100%;
-
-    padding: 15px;
-
-    border: none;
-
-    border-radius: 12px;
-
-    cursor: pointer;
-
-    color: white;
-
-    font-size: 17px;
-
-    font-weight: bold;
-
-    background:
-        linear-gradient(
-            90deg,
-            #0077ff,
-            #00bfff
-        );
+.hero{
+min-height:300px;
+border:1px solid #2e5ca8;
+border-radius:25px;
+padding:35px;
+text-align:center;
+background:
+linear-gradient(
+120deg,
+#07132e,
+#102f75
+);
+display:flex;
+flex-direction:column;
+justify-content:center
 }
 
-
-#ageMessage {
-
-    margin-top: 15px;
-
-    font-weight: bold;
-
-    line-height: 1.5;
+.hero h1{
+font-size:52px;
+margin:0 0 15px
 }
 
-
-/* =====================================================
-   MAIN
-===================================================== */
-
-#mainSite {
-    display: none;
+.hero p{
+font-size:18px;
+color:#b8d7ff
 }
 
-
-/* =====================================================
-   HEADER
-===================================================== */
-
-header {
-
-    position: sticky;
-
-    top: 0;
-
-    z-index: 1000;
-
-    background: rgba(2, 15, 31, .96);
-
-    border-bottom: 1px solid #124b78;
-
-    backdrop-filter: blur(10px);
+.menu{
+display:grid;
+grid-template-columns:
+repeat(6,1fr);
+gap:12px;
+margin:22px 0
 }
 
-
-.header-inner {
-
-    max-width: 1200px;
-
-    margin: auto;
-
-    padding: 15px 20px;
-
-    display: flex;
-
-    justify-content: space-between;
-
-    align-items: center;
-
-    gap: 15px;
+.menu .btn{
+height:75px;
+display:flex;
+align-items:center;
+justify-content:center;
+text-align:center
 }
 
-
-.logo {
-
-    color: #20aaff;
-
-    font-size: 25px;
-
-    font-weight: 900;
+.section{
+margin:28px 0
 }
 
-
-.logo span {
-    color: white;
+.section h2{
+color:#8dd8ff
 }
 
-
-.whatsapp {
-
-    text-decoration: none;
-
-    color: white;
-
-    background: #0aa957;
-
-    padding: 10px 15px;
-
-    border-radius: 10px;
-
-    font-weight: bold;
-}
-[16.08.2026 12:53] Muhamad: /* =====================================================
-   HERO
-===================================================== */
-
-.hero {
-
-    max-width: 1200px;
-
-    min-height: 380px;
-
-    margin: 25px auto;
-
-    padding: 30px 20px;
-
-    display: flex;
-
-    flex-direction: column;
-
-    justify-content: center;
-
-    align-items: center;
-
-    text-align: center;
-
-    border-radius: 25px;
-
-    background:
-        linear-gradient(
-            rgba(0, 55, 110, .60),
-            rgba(1, 10, 24, .94)
-        ),
-        url("https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&q=90")
-        center / cover;
-
-    border: 1px solid #14669e;
+.grid{
+display:grid;
+grid-template-columns:
+repeat(4,1fr);
+gap:16px
 }
 
-
-.hero h1 {
-
-    font-size: clamp(40px, 8vw, 70px);
-
-    color: #24aaff;
-
-    margin-bottom: 12px;
+.card{
+background:#0b1734;
+border:1px solid #28549c;
+border-radius:18px;
+overflow:hidden;
+box-shadow:0 8px 30px #0006
+}
+[18.08.2026 1:20] Muhamad: .card img{
+width:100%;
+height:190px;
+object-fit:cover;
+display:block
 }
 
-
-.hero p {
-
-    color: #d3eaff;
-
-    font-size: 19px;
+.cardbody{
+padding:14px
 }
 
-
-/* =====================================================
-   CONTAINER
-===================================================== */
-
-.container {
-
-    width: 92%;
-
-    max-width: 1200px;
-
-    margin: auto;
+.name{
+font-size:20px;
+font-weight:900
 }
 
-
-/* =====================================================
-   MENU
-===================================================== */
-
-.title {
-
-    text-align: center;
-
-    font-size: 30px;
-
-    color: #2caaff;
-
-    margin: 40px 0 20px;
+.price{
+font-size:18px;
+color:#66d6ff;
+font-weight:900;
+margin:8px 0
 }
 
-
-.menu-grid {
-
-    display: grid;
-
-    grid-template-columns:
-        repeat(
-            auto-fit,
-            minmax(210px, 1fr)
-        );
-
-    gap: 18px;
+.bonus{
+color:#ffd34e;
+font-weight:800;
+margin-bottom:10px
 }
 
-
-.menu-card {
-
-    padding: 28px 18px;
-
-    text-align: center;
-
-    border-radius: 20px;
-
-    cursor: pointer;
-
-    background:
-        linear-gradient(
-            145deg,
-            #092b4d,
-            #06172c
-        );
-
-    border: 1px solid #14527e;
-
-    transition: .2s;
+.actions{
+display:flex;
+gap:8px;
+flex-wrap:wrap
 }
 
-
-.menu-card:hover {
-
-    transform: translateY(-5px);
-
-    border-color: #27aaff;
-
-    box-shadow:
-        0 10px 30px rgba(0, 145, 255, .2);
+.small{
+font-size:13px;
+color:#a9c5ec
 }
 
-
-.menu-icon {
-
-    font-size: 45px;
-
-    margin-bottom: 12px;
+.search{
+display:flex;
+gap:8px;
+margin:18px 0
 }
 
-
-.menu-card h3 {
-
-    color: #2baaff;
-
-    margin-bottom: 8px;
+.search input,
+.modal input,
+.chat input{
+width:100%;
+padding:13px;
+border-radius:10px;
+border:1px solid #3168bd;
+background:#061026;
+color:#fff
 }
 
-
-.menu-card p {
-
-    color: #aac8e3;
+.panel{
+background:#091632;
+border:1px solid #28549c;
+border-radius:18px;
+padding:18px
 }
 
-
-/* =====================================================
-   SECTIONS
-===================================================== */
-
-.section {
-
-    margin-top: 50px;
-
-    scroll-margin-top: 100px;
+.news{
+border-left:4px solid #40bfff;
+padding:10px 14px;
+margin:10px 0;
+background:#0b1c3b;
+border-radius:8px
 }
 
-
-.section-title {
-
-    display: flex;
-
-    justify-content: space-between;
-
-    align-items: center;
-
-    gap: 10px;
-
-    margin-bottom: 20px;
+.overlay{
+display:none;
+position:fixed;
+inset:0;
+background:#000a;
+z-index:100;
+align-items:center;
+justify-content:center;
+padding:15px
 }
 
-
-.section-title h2 {
-
-    color: #2baaff;
-
-    font-size: 28px;
+.modal{
+width:min(560px,100%);
+max-height:90vh;
+overflow:auto;
+background:#07132b;
+border:1px solid #3977df;
+border-radius:20px;
+padding:22px
 }
 
-
-.back-btn {
-
-    padding: 9px 14px;
-
-    border-radius: 9px;
-
-    border: 1px solid #1b69a1;
-
-    background: #082542;
-
-    color: white;
-
-    cursor: pointer;
+.modal:target{
+display:flex;
+flex-direction:column
 }
 
-
-/* =====================================================
-   PRICE LIST
-===================================================== */
-
-.price-list {
-
-    display: flex;
-
-    flex-direction: column;
-
-    gap: 10px;
+.close{
+float:right
 }
 
-
-.price-row {
-
-    display: grid;
-
-    grid-template-columns:
-        1fr auto auto;
-
-    align-items: center;
-
-    gap: 15px;
-
-    padding: 15px;
-
-    border-radius: 13px;
-
-    background: #08233e;
-
-    border: 1px solid #124d7b;
+.modal form{
+display:grid;
+gap:10px
 }
 
-
-.car-name {
-
-    font-weight: bold;
-
-    font-size: 17px;
+.modal button{
+border:0
 }
 
-
-.car-price {
-
-    color: #35adff;
-
-    font-weight: bold;
-
-    white-space: nowrap;
+.chatbox{
+height:320px;
+overflow:auto;
+background:#040b19;
+border-radius:12px;
+padding:10px;
+margin-bottom:10px
 }
 
-
-.order-btn {
-
-    display: inline-block;
-
-    text-decoration: none;
-
-    color: white;
-
-    background: #0aa957;
-
-    padding: 9px 14px;
-
-    border-radius: 9px;
-
-    font-weight: bold;
-
-    white-space: nowrap;
+.msg{
+padding:8px;
+border-bottom:1px solid #172b50
 }
 
-
-.order-btn:hover {
-
-    background: #08c465;
+.ref{
+word-break:break-all;
+background:#051027;
+padding:10px;
+border-radius:10px
 }
 
-
-/* =====================================================
-   ACCOUNTS
-===================================================== */
-
-.account-grid {
-
-    display: grid;
-
-    grid-template-columns:
-        repeat(
-            auto-fit,
-            minmax(230px, 1fr)
-        );
-
-    gap: 18px;
+footer{
+text-align:center;
+color:#7f9bc7;
+padding:40px 10px
 }
 
-
-.account-card {
-
-    padding: 23px;
-
-    border-radius: 20px;
-
-    background:
-        linear-gradient(
-            145deg,
-            #0b3155,
-            #061a31
-        );
-
-    border: 1px solid #176394;
+.err{
+background:#6e1d2d;
+padding:12px;
+border-radius:10px
 }
 
-
-.account-card.king {
-
-    border-color: #f4c932;
-
-    box-shadow:
-        0 0 25px rgba(244, 201, 50, .12);
-}
-[16.08.2026 12:53] Muhamad: .account-card h3 {
-
-    color: #2daaff;
-
-    font-size: 22px;
-
-    margin-bottom: 15px;
+.ok{
+background:#145e38;
+padding:12px;
+border-radius:10px
 }
 
+@media(max-width:900px){
 
-.account-card.king h3 {
-
-    color: #ffd83d;
+.grid{
+grid-template-columns:
+repeat(2,1fr)
 }
 
-
-.account-card ul {
-
-    list-style: none;
-
-    color: #d0e7fa;
-
-    line-height: 2;
-
-    margin-bottom: 15px;
+.menu{
+grid-template-columns:
+repeat(3,1fr)
 }
 
-
-.account-price {
-
-    font-size: 24px;
-
-    font-weight: bold;
-
-    color: #42b4ff;
-
-    margin-bottom: 15px;
+.hero h1{
+font-size:38px
 }
 
-
-.account-card.king .account-price {
-
-    color: #ffd83d;
 }
 
+@media(max-width:560px){
 
-.full-order {
-
-    display: block;
-
-    text-align: center;
+.nav{
+gap:5px
 }
 
-
-/* =====================================================
-   CAR PHOTOS
-===================================================== */
-
-.cars-grid {
-
-    display: grid;
-
-    grid-template-columns:
-        repeat(
-            auto-fit,
-            minmax(230px, 1fr)
-        );
-
-    gap: 18px;
+.logo{
+width:100%;
+font-size:22px
 }
 
-
-.car-card {
-
-    overflow: hidden;
-
-    border-radius: 18px;
-
-    background: #08243f;
-
-    border: 1px solid #14547f;
+.nav .btn{
+padding:9px 10px;
+font-size:12px
 }
 
-
-.car-card img {
-
-    width: 100%;
-
-    height: 190px;
-
-    display: block;
-
-    object-fit: cover;
+.grid{
+grid-template-columns:1fr
 }
 
-
-.car-info {
-
-    padding: 15px;
+.menu{
+grid-template-columns:
+repeat(2,1fr)
 }
 
-
-.car-info h3 {
-
-    margin-bottom: 8px;
+.hero{
+min-height:220px;
+padding:22px
 }
 
-
-.car-info .photo-price {
-
-    color: #36aeff;
-
-    font-size: 20px;
-
-    font-weight: bold;
-
-    margin-bottom: 12px;
+.hero h1{
+font-size:30px
 }
 
-
-/* =====================================================
-   CONTACT
-===================================================== */
-
-.contact {
-
-    margin-top: 45px;
-
-    padding: 30px 20px;
-
-    text-align: center;
-
-    border-radius: 20px;
-
-    background:
-        linear-gradient(
-            145deg,
-            #092e50,
-            #06182c
-        );
-
-    border: 1px solid #14547f;
+.card img{
+height:220px
 }
-
-
-.contact h2 {
-
-    color: #2baaff;
-
-    margin-bottom: 12px;
-}
-
-
-.contact p {
-
-    color: #c2ddf2;
-
-    margin-bottom: 18px;
-}
-
-
-.contact-btn {
-
-    display: inline-block;
-
-    text-decoration: none;
-
-    color: white;
-
-    background: #0aa957;
-
-    padding: 13px 22px;
-
-    border-radius: 12px;
-
-    font-weight: bold;
-}
-
-
-/* =====================================================
-   FOOTER
-===================================================== */
-
-footer {
-
-    margin-top: 50px;
-
-    padding: 30px 20px;
-
-    text-align: center;
-
-    background: #020b18;
-
-    border-top: 1px solid #123c60;
-
-    color: #9dbbd4;
-
-    line-height: 1.8;
-}
-
-
-footer strong {
-
-    color: #27aaff;
-}
-
-
-/* =====================================================
-   MOBILE
-===================================================== */
-
-@media (max-width: 650px) {
-
-    .header-inner {
-
-        flex-direction: column;
-    }
-
-
-    .price-row {
-
-        grid-template-columns: 1fr;
-
-        text-align: center;
-    }
-
-
-    .order-btn {
-
-        width: 100%;
-
-        text-align: center;
-    }
-
-
-    .hero {
-
-        min-height: 300px;
-
-        margin-top: 15px;
-    }
-
-
-    .section-title {
-
-        flex-direction: column;
-
-        align-items: stretch;
-    }
-
-
-    .back-btn {
-
-        width: 100%;
-    }
 
 }
 
@@ -1008,626 +1062,689 @@ footer strong {
 
 </head>
 
-
 <body>
-
-
-<!-- =====================================================
-     AGE SCREEN
-===================================================== -->
-
-<div id="ageScreen">
-
-    <div class="age-box">
-
-        <div class="age-logo">
-            carparking.xxm
-        </div>
-
-        <div class="age-car">
-            🚗
-        </div>
-
-        <h1>
-            Хуш омадед!
-        </h1>
-
-        <p>
-            Барои ворид шудан ба carparking.xxm
-            синну соли худро ворид кунед.
-        </p>
-
-        <input
-            id="ageInput"
-            type="number"
-            min="1"
-            max="100"
-            placeholder="Синну соли шумо"
-        >
-
-        <button
-            class="enter-btn"
-            onclick="checkAge()"
-        >
-            ВОРИД ШУДАН
-        </button>
-
-        <div id="ageMessage"></div>
-
-    </div>
-
-</div>
-
-
-<!-- =====================================================
-     MAIN SITE
-===================================================== -->
-
-<div id="mainSite">
-
 
 <header>
 
-    <div class="header-inner">
+<div class="nav">
 
-        <div class="logo">
-            🚗 carparking<span>.xxm</span>
-        </div>
-[16.08.2026 12:53] Muhamad: <a
-            class="whatsapp"
-            href="{{ whatsapp }}"
-            target="_blank"
-        >
-            💬 WhatsApp
-        </a>
+<div class="logo">
+🚗 carparking.xxm
+</div>
 
-    </div>
+<a class="btn" href="#search">
+🔎 Ҷустуҷӯ
+</a>
+
+<a class="btn" href="#news">
+🔔 Нав
+</a>
+
+<a class="btn" href="#chat">
+💬 Чат
+</a>
+
+<a class="btn" href="#profile">
+👤 Профил
+</a>
+
+<a class="btn wa"
+href="https://wa.me/{{wa}}">
+💬 WhatsApp
+</a>
+
+</div>
 
 </header>
 
 
-<main class="container">
+<main>
+
+{% if request.args.get('error') %}
+
+<div class="err">
+{{request.args.get('error')}}
+</div>
+
+{% endif %}
 
 
-<!-- =====================================================
-     HERO
-===================================================== -->
+{% if request.args.get('ok') %}
+
+<div class="ok">
+{{request.args.get('ok')}}
+</div>
+
+{% endif %}
+
 
 <section class="hero">
 
-    <h1>
-        carparking.xxm
-    </h1>
+<h1>
+carparking.xxm
+</h1>
 
-    <p>
-        🚗 Мошинҳо &nbsp; • &nbsp;
-        👤 Аккаунтҳо &nbsp; • &nbsp;
-        💰 Нархҳо
-    </p>
+<p>
+🚗 Мошинҳо • 👤 Аккаунтҳо • 🎁 Бонусҳо
+</p>
 
 </section>
 
 
-<!-- =====================================================
-     MENU
-===================================================== -->
+<div class="menu">
 
-<h2 class="title">
-    📋 МЕНЮ
-</h2>
+<a class="btn"
+href="#cars">
+💰 НАРХНОМА
+</a>
 
+<a class="btn"
+href="#accounts">
+👤 НАРХИ АКАУНТҲО
+</a>
 
-<div class="menu-grid">
+<a class="btn"
+href="#cars">
+🖼 СУРАТҲО
+</a>
 
+<a class="btn"
+href="#profile">
+👤 ПРОФИЛ
+</a>
 
-    <div
-        class="menu-card"
-        onclick="showSection('prices')"
-    >
+<a class="btn"
+href="#bonus">
+🎁 БОНУС
+</a>
 
-        <div class="menu-icon">
-            💰
-        </div>
-
-        <h3>
-            НАРХНОМА
-        </h3>
-
-        <p>
-            Нархҳои мошинҳо
-        </p>
-
-    </div>
-
-
-    <div
-        class="menu-card"
-        onclick="showSection('accounts')"
-    >
-
-        <div class="menu-icon">
-            👤
-        </div>
-
-        <h3>
-            НАРХИ АКАУНТҲО
-        </h3>
-
-        <p>
-            Аккаунтҳои фурӯшӣ
-        </p>
-
-    </div>
-
-
-    <div
-        class="menu-card"
-        onclick="showSection('cars')"
-    >
-
-        <div class="menu-icon">
-            🖼️
-        </div>
-
-        <h3>
-            СУРАТҲОИ МОШИНҲО
-        </h3>
-
-        <p>
-            Расмҳо ва нархҳо
-        </p>
-
-    </div>
-
+<a class="btn"
+href="#contact">
+📞 ТАМОС БО АДМИН
+</a>
 
 </div>
 
 
-<!-- =====================================================
-     PRICE LIST
-===================================================== -->
+<section id="search"
+class="section">
 
-<section
-    id="prices"
-    class="section"
+<h2>
+🔎 Ҷустуҷӯ
+</h2>
+
+<form class="search"
+action="/search">
+
+<input
+name="q"
+value="{{q}}"
+placeholder="Номи мошин ё аккаунт..."
 >
 
-    <div class="section-title">
+<button class="btn">
+Ҷустуҷӯ
+</button>
 
-        <h2>
-            💰 НАРХНОМА
-        </h2>
-
-        <button
-            class="back-btn"
-            onclick="backToMenu()"
-        >
-            ← Меню
-        </button>
-
-    </div>
-
-
-    <div class="price-list">
-
-        {% for car in cars %}
-
-        <div class="price-row">
-
-            <span class="car-name">
-                {{ car.name }}
-            </span>
-
-            <span class="car-price">
-                {{ car.price }} сомонӣ
-            </span>
-
-            <a
-                class="order-btn"
-                href="{{ car.order }}"
-                target="_blank"
-            >
-                ЗАКАЗ
-            </a>
-
-        </div>
-
-        {% endfor %}
-
-    </div>
+</form>
 
 </section>
 
 
-<!-- =====================================================
-     ACCOUNTS
-===================================================== -->
+<section id="cars"
+class="section">
 
-<section
-    id="accounts"
-    class="section"
+<h2>
+🚗 МОШИНҲО
+</h2>
+
+<div class="grid">
+
+{% for p in cars %}
+
+{% if not q or q.lower() in p.name.lower() %}
+
+<article class="card">
+
+<img
+src="{{url_for('static',filename='images/'+p.image)}}"
+alt="{{p.name}}"
 >
 
-    <div class="section-title">
+<div class="cardbody">
 
-        <h2>
-            👤 НАРХИ АКАУНТҲО
-        </h2>
+<div class="name">
+{{p.name}}
+</div>
 
-        <button
-            class="back-btn"
-            onclick="backToMenu()"
-        >
-            ← Меню
-        </button>
+<div class="price">
+{{p.price}} сомонӣ
+</div>
 
-    </div>
+<div class="bonus">
+🎁 +{{p.bonus}} бонус
+</div>
 
+<div class="actions">
 
-    <div class="account-grid">
+<a class="btn"
+href="{{url_for('order',pt='car',slug=p.slug)}}">
+Заказ
+</a>
 
-        {% for account in accounts %}
+<a class="btn"
+href="{{url_for('buy',pt='car',slug=p.slug)}}">
+Бо бонус
+</a>
 
-        <div
-            class="account-card
-            {% if account.name == 'KING ACCOUNT' %}
-            king
-            {% endif %}"
-        >
+</div>
 
-            <h3>
+</div>
 
-                {% if account.name == "KING ACCOUNT" %}
-                    👑
-                {% endif %}
+</article>
 
-                {{ account.name }}
+{% endif %}
 
-            </h3>
+{% endfor %}
 
-
-            <ul>
-
-                <li>
-                    🚗 {{ account.cars }}
-                </li>
-
-                <li>
-                    🪙 {{ account.coins }}
-                </li>
-
-                <li>
-                    💵 {{ account.money }}
-                </li>
-
-                <li>
-                    ⭐ {{ account.extra }}
-                </li>
-
-            </ul>
-
-
-            <div class="account-price">
-                {{ account.price }} сомонӣ
-            </div>
-
-
-            <a
-                class="order-btn full-order"
-                href="{{ account.order }}"
-                target="_blank"
-            >
-                ЗАКАЗ
-            </a>
-
-        </div>
-
-        {% endfor %}
-
-    </div>
+</div>
 
 </section>
-[16.08.2026 12:53] Muhamad: <!-- =====================================================
-     CAR PHOTOS
-===================================================== -->
 
-<section
-    id="cars"
-    class="section"
+
+<section id="accounts"
+class="section">
+
+<h2>
+👤 АКАУНТҲО
+</h2>
+[18.08.2026 1:20] Muhamad: <div class="grid">
+
+{% for p in accounts %}
+
+{% if not q or q.lower() in p.name.lower() %}
+
+<article class="card">
+
+<div class="cardbody">
+
+<div class="name">
+{{p.name}}
+</div>
+
+<div class="price">
+{{p.price}} сомонӣ
+</div>
+
+<div class="bonus">
+🎁 +{{p.bonus}} бонус
+</div>
+
+<div class="small">
+{{p.info}}
+</div>
+
+<br>
+
+<div class="actions">
+
+<a class="btn"
+href="{{url_for('order',pt='account',slug=p.name)}}">
+Заказ
+</a>
+
+<a class="btn"
+href="{{url_for('buy',pt='account',slug=p.name)}}">
+Бо бонус
+</a>
+
+</div>
+
+</div>
+
+</article>
+
+{% endif %}
+
+{% endfor %}
+
+</div>
+
+</section>
+
+
+<section id="bonus"
+class="section">
+
+<h2>
+🎁 БОНУСҲО
+</h2>
+
+<div class="panel">
+
+<p>
+Регистрация:
+<b>+100</b>
+</p>
+
+<p>
+Дӯстро даъват кун:
+<b>+50</b>
+</p>
+
+<p>
+Хариди мошин:
+<b>+50</b>
+</p>
+
+<p>
+Хариди аккаунт:
+<b>+60</b>
+</p>
+
+{% if user %}
+
+<p>
+Бонуси ҳозира:
+<b>{{user.bonus}} 🎁</b>
+</p>
+
+{% endif %}
+
+</div>
+
+</section>
+
+
+<section id="news"
+class="section">
+
+<h2>
+🔔 НАВИГАРИҲО
+</h2>
+
+{% for n in news %}
+
+<div class="news">
+
+<b>
+{{n.title}}
+</b>
+
+<br>
+
+{{n.text}}
+
+</div>
+
+{% else %}
+
+<div class="panel">
+Ҳоло маҳсулоти нав нест.
+</div>
+
+{% endfor %}
+
+</section>
+
+
+<section id="profile"
+class="section">
+
+<h2>
+👤 ПРОФИЛ
+</h2>
+
+{% if user %}
+
+<div class="panel">
+
+<p>
+Username:
+<b>{{user.username}}</b>
+</p>
+
+<p>
+Email:
+<b>{{user.email}}</b>
+</p>
+
+<p>
+Бонус:
+<b>{{user.bonus}} 🎁</b>
+</p>
+
+<p>
+Коди referral:
+</p>
+
+<div class="ref">
+{{user.referral_code}}
+</div>
+
+<p>
+Линки referral:
+</p>
+
+<div class="ref">
+{{request.host_url}}?ref={{user.referral_code}}
+</div>
+
+<br>
+
+<a class="btn danger"
+href="/logout">
+Баромадан
+</a>
+
+</div>
+
+{% else %}
+
+<div class="panel">
+
+<p>
+Барои истифодаи бонус аввал аккаунт соз.
+</p>
+
+<a class="btn"
+href="#account">
+Регистрация / Вход
+</a>
+
+</div>
+
+{% endif %}
+
+</section>
+
+
+<section id="chat"
+class="section">
+
+<h2>
+💬 ЧАТ
+</h2>
+
+<div class="panel">
+
+<div id="chatbox"
+class="chatbox">
+Загрузка...
+</div>
+
+{% if user %}
+
+<form id="chatForm"
+class="chat">
+
+<div style="display:flex;gap:8px">
+
+<input
+id="chatInput"
+name="message"
+maxlength="500"
+placeholder="Паёми худро навис..."
+required
 >
 
-    <div class="section-title">
+<button class="btn">
+Фиристодан
+</button>
 
-        <h2>
-            🖼️ СУРАТҲОИ МОШИНҲО
-        </h2>
+</div>
 
-        <button
-            class="back-btn"
-            onclick="backToMenu()"
-        >
-            ← Меню
-        </button>
+</form>
 
-    </div>
+{% else %}
 
+<p>
+Барои чат аввал ворид шавед.
+</p>
 
-    <div class="cars-grid">
+{% endif %}
 
-        {% for car in cars %}
-
-        <div class="car-card">
-
-            <img
-                src="{{ car.image }}"
-                alt="{{ car.name }}"
-            >
-
-            <div class="car-info">
-
-                <h3>
-                    {{ car.name }}
-                </h3>
-
-                <div class="photo-price">
-                    {{ car.price }} сомонӣ
-                </div>
-
-                <a
-                    class="order-btn full-order"
-                    href="{{ car.order }}"
-                    target="_blank"
-                >
-                    ЗАКАЗ
-                </a>
-
-            </div>
-
-        </div>
-
-        {% endfor %}
-
-    </div>
+</div>
 
 </section>
 
 
-<!-- =====================================================
-     CONTACT
-===================================================== -->
+<section id="contact"
+class="section">
 
-<section class="contact">
+<h2>
+📞 ТАМОС БО АДМИН
+</h2>
 
-    <h2>
-        📱 БАРОИ ХАРИД
-    </h2>
+<div class="panel">
 
-    <p>
-        Барои харидани мошин ё аккаунт
-        ба WhatsApp-и мо нависед.
-    </p>
+<p>
+WhatsApp / Telegram:
+<b>104143449</b>
+</p>
 
-    <a
-        class="contact-btn"
-        href="{{ whatsapp }}"
-        target="_blank"
-    >
-        💬 НАВИСЕД ДАР WHATSAPP
-    </a>
+<p>
+
+<a class="btn"
+href="https://www.instagram.com/carparking.xxm?igsh=MXNyeTM5ZHFrODNzNg==">
+Instagram
+</a>
+
+</p>
+
+<p>
+
+<a class="btn"
+href="https://t.me/+IhmFDF-ER6kyZDUy">
+💬 Чати Telegram
+</a>
+
+</p>
+
+</div>
 
 </section>
-
 
 </main>
 
 
 <footer>
-
-    <div>
-        🚗 <strong>carparking.xxm</strong>
-    </div>
-
-    <div>
-        📱 WhatsApp:
-        <strong>+992 104143449</strong>
-    </div>
-
-    <div>
-        © 2026 carparking.xxm
-    </div>
-
+carparking.xxm © 2026
 </footer>
 
+
+<div id="account"
+class="overlay">
+
+<div class="modal">
+
+<a class="btn close"
+href="#">
+✕
+</a>
+
+<h2>
+👤 Аккаунт
+</h2>
+
+<h3>
+Регистрация — +100 бонус 🎁
+</h3>
+
+<form
+method="post"
+action="/register">
+
+<input
+name="username"
+placeholder="Username"
+required
+>
+
+<input
+type="email"
+name="email"
+placeholder="Email"
+required
+>
+
+<input
+type="password"
+name="password"
+minlength="6"
+placeholder="Парол (6+)"
+required
+>
+
+<input
+name="ref"
+placeholder="Коди даъват (ихтиёрӣ)"
+value="{{request.args.get('ref','')}}"
+>
+
+<button class="btn">
+ҚУШОДАНИ АККАУНТ +100 🎁
+</button>
+
+</form>
+
+<hr>
+
+<h3>
+Воридшавӣ
+</h3>
+
+<form
+method="post"
+action="/login">
+
+<input
+type="email"
+name="email"
+placeholder="Email"
+required
+>
+
+<input
+type="password"
+name="password"
+placeholder="Парол"
+required
+>
+
+<button class="btn">
+Ворид шудан
+</button>
+
+</form>
+
+</div>
 
 </div>
 
 
-<!-- =====================================================
-     JAVASCRIPT
-===================================================== -->
-
 <script>
 
+async function loadChat(){
 
-function checkAge() {
+try{
 
-    const input =
-        document.getElementById("ageInput");
+let r = await fetch(
+"/chat/messages"
+);
 
-    const message =
-        document.getElementById("ageMessage");
+let a = await r.json();
 
-    const age =
-        Number(input.value);
+document.getElementById(
+"chatbox"
+).innerHTML =
+a.map(
+x =>
+<div class="msg">
+<b>${x.username}</b>:
+${x.message}
+<div class="small">
+${x.created_at}
+</div>
+</div>
+).join("")
+||
+"Чат ҳоло холӣ аст.";
 
-
-    if (!age) {
-
-        message.style.color = "#ffd43b";
-
-        message.innerText =
-            "⚠️ Лутфан синну соли худро ворид кунед.";
-
-        return;
-    }
-
-
-    if (age >= 13) {
-
-        message.style.color = "#35e879";
-
-        message.innerText =
-            "✅ Шумо метавонед ба сайт дароед.";
-
-        setTimeout(function() {
-
-            document.getElementById(
-                "ageScreen"
-            ).style.display = "none";
-
-
-            document.getElementById(
-                "mainSite"
-            ).style.display = "block";
-
-
-            window.scrollTo(0, 0);
-
-        }, 600);
-
-    } else {
-
-        message.style.color = "#ff5555";
-
-        message.innerText =
-            "❌ Шумо ҳоло кӯдак ҳастед ва ба ин сайт даромада наметавонед.";
-
-    }
+}catch(e){}
 
 }
 
+loadChat();
 
-function showSection(id) {
-
-    const sections =
-        document.querySelectorAll(".section");
-
-
-    sections.forEach(function(section) {
-
-        section.style.display = "none";
-
-    });
+setInterval(
+loadChat,
+3000
+);
 
 
-    const selected =
-        document.getElementById(id);
+const f =
+document.getElementById(
+"chatForm"
+);
 
+if(f){
 
-    selected.style.display = "block";
+f.addEventListener(
+"submit",
+async e => {
 
+e.preventDefault();
 
-    setTimeout(function() {
+let fd =
+new FormData(f);
+[18.08.2026 1:20] Muhamad: let r =
+await fetch(
+"/chat/send",
+{
+method:"POST",
+body:fd
+}
+);
 
-        selected.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-        });
+if(r.ok){
 
-    }, 50);
+f.reset();
+
+loadChat();
 
 }
 
-
-function backToMenu() {
-
-    const sections =
-        document.querySelectorAll(".section");
-
-
-    sections.forEach(function(section) {
-
-        section.style.display = "none";
-
-    });
-
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
+}
+);
 
 }
-
-
-document
-    .getElementById("ageInput")
-    .addEventListener(
-        "keydown",
-        function(event) {
-
-            if (event.key === "Enter") {
-
-                checkAge();
-
-            }
-
-        }
-    );
-
 
 </script>
 
-
 </body>
-
 </html>
 """
 
 
 # =========================================================
-# САХИФАИ АСОСӢ
+# 🚀 START
 # =========================================================
 
-@app.route("/")
-def home():
- # Сохтани WhatsApp-и умумӣ
-    main_whatsapp = whatsapp_link(
-        "Салом, ман барои харид навиштам."
-    )
+init_db()
+clean_old_images()
 
-    # Link барои ҳар мошин
-    for car in cars:
+if __name__ == "main":
 
-        car["order"] = whatsapp_link(
-            f"Салом, ман {car['name']} - "
-            f"{car['price']} сомонӣ фармоиш додан мехоҳам."
+    port = int(
+        os.environ.get(
+            "PORT",
+            5000
         )
-
-    # Link барои ҳар аккаунт
-    for account in accounts:
-
-        account["order"] = whatsapp_link(
-            f"Салом, ман {account['name']} - "
-            f"{account['price']} сомонӣ фармоиш додан мехоҳам."
-        )
-
-    return render_template_string(
-        HTML,
-        cars=cars,
-        accounts=accounts,
-        whatsapp=main_whatsapp
     )
-
-
-# =========================================================
-# ЗАПУСК
-# =========================================================
-
-if __name__ == "__main__":
 
     app.run(
-        host="127.0.0.1",
-        port=5000,
-        debug=True
+        host="0.0.0.0",
+        port=port,
+        debug=False
     )
